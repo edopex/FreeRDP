@@ -852,23 +852,43 @@ SdlContext::updateDisplayOffsetsForNeighbours(SDL_DisplayID id,
 		if (std::find(ignore.begin(), ignore.end(), entry.first) != ignore.end())
 			continue;
 
-		bool neighbor = false;
-		if (alignX(entry.second.first, first.first))
+		/* Translate a logical offset along the shared edge to pixels, using the
+		 * scale of the reference display. */
+		auto toPixel = [](int delta, int pixel, int logical)
+		{
+			if (logical <= 0)
+				return delta;
+			return static_cast<int>(
+			    std::lround(static_cast<double>(delta) * pixel / static_cast<double>(logical)));
+		};
+
+		const bool ax = alignX(entry.second.first, first.first);
+		const bool ay = alignY(entry.second.first, first.first);
+		if (ax)
 		{
 			if (entry.second.first.x < first.first.x)
 				entry.second.second.x = first.second.x - entry.second.second.w;
 			else
 				entry.second.second.x = first.second.x + first.second.w;
-			neighbor = true;
+			/* Keep the offset along the shared vertical edge */
+			if (!ay)
+				entry.second.second.y =
+				    first.second.y + toPixel(entry.second.first.y - first.first.y,
+				                             first.second.h, first.first.h);
 		}
-		if (alignY(entry.second.first, first.first))
+		if (ay)
 		{
 			if (entry.second.first.y < first.first.y)
 				entry.second.second.y = first.second.y - entry.second.second.h;
 			else
 				entry.second.second.y = first.second.y + first.second.h;
-			neighbor = true;
+			/* Keep the offset along the shared horizontal edge */
+			if (!ax)
+				entry.second.second.x =
+				    first.second.x + toPixel(entry.second.first.x - first.first.x,
+				                             first.second.w, first.first.w);
 		}
+		const bool neighbor = ax || ay;
 
 		if (neighbor)
 			neighbours.push_back(entry.first);
